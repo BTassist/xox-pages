@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XOX - Bilgisayara Karşı</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.10);
+      --text:#e8eefc;
+      --muted: rgba(232,238,252,.7);
+      --x:#7c5cff;
+      --o:#00d4ff;
+      --stroke: rgba(255,255,255,.14);
+      --shadow: 0 20px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background:
+        radial-gradient(1000px 700px at 20% 10%, rgba(124,92,255,.25), transparent 55%),
+        radial-gradient(900px 650px at 85% 20%, rgba(0,212,255,.18), transparent 50%),
+        radial-gradient(900px 650px at 60% 90%, rgba(0,255,163,.10), transparent 55%),
+        linear-gradient(180deg, var(--bg), #070b14);
+      color:var(--text);
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      padding:24px;
+    }
+    .wrap{width:min(720px, 100%);}
+    .top{
+      display:flex;
+      gap:14px;
+      align-items:stretch;
+      flex-wrap:wrap;
+      margin-bottom:16px;
+    }
+    .card{
+      flex: 1 1 260px;
+      background: linear-gradient(180deg, var(--card), rgba(255,255,255,.03));
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+    .title{font-weight:750; letter-spacing:.2px; font-size:18px; display:flex; align-items:center; gap:10px;}
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--muted);
+      font-size:13px;
+    }
+    .dot{width:10px; height:10px; border-radius:50%; background: var(--x); box-shadow:0 0 0 4px rgba(124,92,255,.15)}
+    .dot.o{background: var(--o); box-shadow:0 0 0 4px rgba(0,212,255,.15)}
+    .row{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px;}
+    .score{font-size:22px; font-weight:800;}
+    .muted{color:var(--muted)}
+
+    .board{
+      background: linear-gradient(180deg, var(--card), rgba(255,255,255,.02));
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:10px;
+      padding:6px;
+    }
+    .cell{
+      aspect-ratio:1/1;
+      width:100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.04);
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .cell:hover{transform: translateY(-1px); background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.22)}
+    .cell[aria-disabled="true"]{cursor:default; opacity:.75}
+
+    .mark{
+      font-size:clamp(46px, 7vw, 72px);
+      font-weight:900;
+      line-height:1;
+      letter-spacing: -2px;
+      transform: translateZ(0);
+      filter: drop-shadow(0 8px 18px rgba(0,0,0,.35));
+      animation: pop .14s ease;
+    }
+    @keyframes pop{from{transform:scale(.96); opacity:.6} to{transform:scale(1); opacity:1}}
+
+    .mark.x{color: var(--x)}
+    .mark.o{color: var(--o)}
+
+    .controls{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      margin-top:14px;
+      flex-wrap:wrap;
+    }
+    button{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding:10px 14px;
+      border-radius: 12px;
+      font-weight:700;
+      cursor:pointer;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    button:hover{transform: translateY(-1px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.26)}
+    button.primary{
+      background: linear-gradient(135deg, rgba(124,92,255,.26), rgba(0,212,255,.16));
+      border-color: rgba(124,92,255,.35);
+    }
+
+    .hint{font-size:14px; color:var(--muted)}
+    .status{
+      font-weight:800;
+      letter-spacing:.2px;
+      font-size:16px;
+    }
+
+    .flash{
+      position:absolute;
+      inset:-20px;
+      background: radial-gradient(300px 200px at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.14), transparent 60%);
+      opacity:0;
+      transition: opacity .12s ease;
+      pointer-events:none;
+    }
+    .cell:hover .flash{opacity:1}
+
+    .small{font-size:12px; color: rgba(232,238,252,.55); margin-top:10px;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="card">
+        <div class="title">XOX <span class="badge"><span class="dot"></span> Sen: X</span> <span class="badge"><span class="dot o"></span> Bilgisayar: O</span></div>
+        <div class="row">
+          <div>
+            <div class="muted">Durum</div>
+            <div id="status" class="status">Başlamak için bir kareye tıkla</div>
+          </div>
+          <div style="text-align:right">
+            <div class="muted">Skor</div>
+            <div class="score"><span id="scoreX">0</span> : <span id="scoreO">0</span></div>
+            <div class="small">Beraberlik: <span id="scoreD">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">Orta Zorluk</div>
+        <div class="hint" style="margin-top:8px">
+          Bilgisayar bazen “tam” oynamaz, ama genelde güçlü.
+        </div>
+        <div class="controls" style="margin-top:12px">
+          <button class="primary" id="newBtn" type="button">Yeni Oyun</button>
+          <button id="firstBtn" type="button">İlk Kim Oynasın?</button>
+        </div>
+        <div class="small">İpucu: Oyun bittiğinde otomatik 2 saniye sonra yeni tur.</div>
+      </div>
+    </div>
+
+    <div class="board">
+      <div class="grid" id="grid" aria-label="XOX Tahtası"></div>
+      <div class="controls">
+        <div class="hint" id="moveHint">Senin sıran.</div>
+        <div class="hint muted" id="turnHint"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const HUMAN = 'X';
+  const AI = 'O';
+
+  const gridEl = document.getElementById('grid');
+  const statusEl = document.getElementById('status');
+  const moveHintEl = document.getElementById('moveHint');
+  const turnHintEl = document.getElementById('turnHint');
+
+  const scoreXEl = document.getElementById('scoreX');
+  const scoreOEl = document.getElementById('scoreO');
+  const scoreDEl = document.getElementById('scoreD');
+
+  const newBtn = document.getElementById('newBtn');
+  const firstBtn = document.getElementById('firstBtn');
+
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board, current;
+  let busy = false;
+  let scores = { X:0, O:0, D:0 };
+  let aiStarts = false; // default: kullanıcı başlar
+
+  function idxToRC(i){ return [Math.floor(i/3), i%3]; }
+
+  function createCells(){
+    gridEl.innerHTML='';
+    for(let i=0;i<9;i++){
+      const cell = document.createElement('button');
+      cell.className = 'cell';
+      cell.type = 'button';
+      cell.setAttribute('aria-disabled','false');
+      cell.dataset.i = i;
+
+      const flash = document.createElement('div');
+      flash.className='flash';
+      cell.appendChild(flash);
+
+      cell.addEventListener('pointermove', (e)=>{
+        const r = cell.getBoundingClientRect();
+        const mx = ((e.clientX - r.left)/r.width)*100;
+        const my = ((e.clientY - r.top)/r.height)*100;
+        cell.style.setProperty('--mx', mx+'%');
+        cell.style.setProperty('--my', my+'%');
+      });
+
+      cell.addEventListener('click', ()=> onHumanMove(i));
+      gridEl.appendChild(cell);
+    }
+  }
+
+  function render(){
+    for(let i=0;i<9;i++){
+      const cell = gridEl.children[i];
+      cell.querySelector('.mark')?.remove();
+      const v = board[i];
+      if(v){
+        const m = document.createElement('div');
+        m.className = 'mark '+(v==='X' ? 'x':'o');
+        m.textContent = v;
+        cell.appendChild(m);
+      }
+      const disabled = busy || board[i] || getWinner(board) || (current !== HUMAN);
+      cell.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+      cell.disabled = disabled;
+    }
+
+    const w = getWinner(board);
+    if(w){
+      if(w === 'D'){
+        statusEl.textContent = 'Beraberlik!';
+        moveHintEl.textContent = 'Beraberlik.';
+      } else if(w === HUMAN){
+        statusEl.textContent = 'Tebrikler, kazandın!';
+        moveHintEl.textContent = 'Sen kazandın.';
+      } else {
+        statusEl.textContent = 'Üzgünüm, kaybettin.';
+        moveHintEl.textContent = 'Bilgisayar kazandı.';
+      }
+    } else {
+      statusEl.textContent = current === HUMAN ? 'Sıran' : 'Bilgisayar düşünüyor...';
+      moveHintEl.textContent = current === HUMAN ? 'Senin sıran.' : 'Oyun hesaplanıyor...';
+      turnHintEl.textContent = aiStarts ? 'Oyun sırası: Bilgisayar başlatır' : 'Oyun sırası: Sen başlatırsın';
+    }
+  }
+
+  function setScores(){
+    scoreXEl.textContent = scores.X;
+    scoreOEl.textContent = scores.O;
+    scoreDEl.textContent = scores.D;
+  }
+
+  function getWinner(b){
+    for(const [a,c,d] of LINES){
+      if(b[a] && b[a]===b[c] && b[a]===b[d]) return b[a];
+    }
+    if(b.every(Boolean)) return 'D';
+    return null;
+  }
+
+  function availableMoves(b){
+    const moves=[];
+    for(let i=0;i<9;i++) if(!b[i]) moves.push(i);
+    return moves;
+  }
+
+  function isTerminal(b){
+    return getWinner(b) !== null;
+  }
+
+  function clone(b){ return b.slice(); }
+
+  // Tam minimax (küçük alan, 9 kare) - orta zorluk için kontrol: derinlik + olasılıksal sapma.
+  function minimax(b, depth, isMax, maxDepth){
+    const w = getWinner(b);
+    if(w){
+      if(w === AI) return 10 - depth;
+      if(w === HUMAN) return depth - 10;
+      return 0;
+    }
+    if(depth >= maxDepth) return heuristic(b);
+
+    const moves = availableMoves(b);
+    if(isMax){
+      let best=-Infinity;
+      for(const m of moves){
+        b[m]=AI;
+        best = Math.max(best, minimax(b, depth+1, false, maxDepth));
+        b[m]=null;
+      }
+      return best;
+    } else {
+      let best=Infinity;
+      for(const m of moves){
+        b[m]=HUMAN;
+        best = Math.min(best, minimax(b, depth+1, true, maxDepth));
+        b[m]=null;
+      }
+      return best;
+    }
+  }
+
+  function heuristic(b){
+    // Basit skor: olası 2-ağır hatlar.
+    let score=0;
+    for(const line of LINES){
+      const vals = line.map(i=>b[i]).filter(Boolean);
+      if(vals.length===0) continue;
+      const hasX = vals.includes(HUMAN);
+      const hasO = vals.includes(AI);
+      if(hasX && hasO) continue;
+      const countX = vals.filter(v=>v===HUMAN).length;
+      const countO = vals.filter(v=>v===AI).length;
+      if(hasO) score += countO===2 ? 4 : countO===1 ? 1 : 0;
+      if(hasX) score -= countX===2 ? 4 : countX===1 ? 1 : 0;
+    }
+    return score;
+  }
+
+  function pickAIMove(){
+    const w = getWinner(board);
+    if(w) return null;
+
+    const moves = availableMoves(board);
+    // Orta: %72 optimum hamle, %28 rastgele/merkez gibi.
+    const makeOptimal = Math.random() < 0.72;
+    if(!makeOptimal){
+      // Öncelik: kazan / engelle / merkez.
+      const winMove = findOneMove(board, AI);
+      if(winMove !== null) return winMove;
+      const blockMove = findOneMove(board, HUMAN);
+      if(blockMove !== null) return blockMove;
+      if(board[4] === null) return 4;
+      // geri kalan rastgele
+      return moves[Math.floor(Math.random()*moves.length)];
+    }
+
+    let bestScore=-Infinity;
+    let bestMove=null;
+    // Orta için derinliği sınırlıyoruz.
+    const maxDepth = 6;
+    for(const m of moves){
+      board[m]=AI;
+      const s = minimax(board, 0, false, maxDepth);
+      board[m]=null;
+      if(s > bestScore){ bestScore=s; bestMove=m; }
+    }
+    return bestMove ?? moves[0];
+  }
+
+  function findOneMove(b, player){
+    for(let i=0;i<9;i++){
+      if(b[i]) continue;
+      b[i]=player;
+      const w = getWinner(b);
+      b[i]=null;
+      if(w === player) return i;
+    }
+    return null;
+  }
+
+  function onHumanMove(i){
+    if(busy) return;
+    if(current !== HUMAN) return;
+    if(board[i]) return;
+    if(getWinner(board)) return;
+
+    board[i]=HUMAN;
+    current = AI;
+    busy = true;
+    render();
+
+    const winAfter = getWinner(board);
+    if(winAfter){
+      finish(winAfter);
+      return;
+    }
+
+    setTimeout(()=>{
+      const move = pickAIMove();
+      if(move !== null){
+        board[move]=AI;
+      }
+      current = HUMAN;
+      busy = false;
+      render();
+
+      const w = getWinner(board);
+      if(w) finish(w);
+    }, 350);
+  }
+
+  function finish(w){
+    busy = true;
+    if(w === 'D') scores.D++;
+    else if(w === HUMAN) scores.X++;
+    else scores.O++;
+    setScores();
+
+    setTimeout(()=>{
+      nextRound();
+    }, 2000);
+  }
+
+  function nextRound(){
+    board = Array(9).fill(null);
+    // sıralama: aiStarts true ise AI başlar, yoksa insan.
+    if(aiStarts){
+      current = AI;
+      busy = true;
+      render();
+      setTimeout(()=>{
+        const move = pickAIMove();
+        if(move !== null) board[move]=AI;
+        current = HUMAN;
+        busy = false;
+        render();
+      }, 450);
+    } else {
+      current = HUMAN;
+      busy = false;
+      render();
+    }
+  }
+
+  function newGame(){
+    scores = { X:0, O:0, D:0 };
+    setScores();
+    nextRound();
+  }
+
+  newBtn.addEventListener('click', ()=>{
+    // Skoru korumayı mı istiyorsun? Şimdilik yeni oyun skoru sıfırlıyor.
+    newGame();
+  });
+
+  firstBtn.addEventListener('click', ()=>{
+    aiStarts = !aiStarts;
+    statusEl.textContent = aiStarts ? 'Bilgisayar başlatacak.' : 'Sen başlatacaksın.';
+    nextRound();
+  });
+
+  function init(){
+    createCells();
+    board = Array(9).fill(null);
+    setScores();
+    current = HUMAN;
+    busy = false;
+    render();
+  }
+
+  init();
+</script>
+</body>
+</html>
